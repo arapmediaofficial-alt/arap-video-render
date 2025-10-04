@@ -1,0 +1,39 @@
+name: render
+on:
+  workflow_dispatch:
+    inputs:
+      image_url:
+        description: "Public PNG/JPG URL"
+        required: true
+        type: string
+      audio_url:
+        description: "Public MP3 URL"
+        required: true
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Download assets
+        run: |
+          curl -L "$IMAGE_URL" -o image.png
+          curl -L "$AUDIO_URL" -o audio.mp3
+        env:
+          IMAGE_URL: ${{ github.event.inputs.image_url }}
+          AUDIO_URL: ${{ github.event.inputs.audio_url }}
+
+      - name: Render MP4
+        run: |
+          ffmpeg -y -loop 1 -i image.png -i audio.mp3 -shortest \
+            -c:v libx264 -tune stillimage -pix_fmt yuv420p -r 30 \
+            -c:a aac -b:a 192k -ar 44100 output.mp4
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: output.mp4
